@@ -11,16 +11,10 @@ venv/
 # Jupyter
 .ipynb_checkpoints/
 
-# Data
-data/raw/*
-data/processed/*
-!data/raw/.gitkeep
-!data/processed/.gitkeep
-
-# ML artifacts
-artifacts/
+# MLflow
 mlruns/
-models/
+
+# Other model directories
 
 # Airflow
 logs/
@@ -31,3 +25,4 @@ logs/
 
 # OS
 .DS_Store
+/models/

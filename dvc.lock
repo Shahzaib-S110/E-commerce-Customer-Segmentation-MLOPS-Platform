@@ -1,0 +1,90 @@
+schema: '2.0'
+stages:
+  preprocess:
+    cmd: python src/data/preprocess.py
+    deps:
+    - path: data/raw/online_retail.csv
+      hash: md5
+      md5: daa8af5b5d3b5cc329455082ba212e01
+      size: 48039726
+    - path: src/data/preprocess.py
+      hash: md5
+      md5: e4ff3f6d6d7de4acb91360875624b582
+      size: 4659
+    outs:
+    - path: data/processed/cleaned_transactions.csv
+      hash: md5
+      md5: 3deb8acf14cf4ad432531cce93cd6b9b
+      size: 37661722
+  build_features:
+    cmd: python src/features/build_features.py
+    deps:
+    - path: data/processed/cleaned_transactions.csv
+      hash: md5
+      md5: 3deb8acf14cf4ad432531cce93cd6b9b
+      size: 37661722
+    - path: src/features/build_features.py
+      hash: md5
+      md5: 545f7cf409ce418dd5666f1a85ee0e40
+      size: 4963
+    outs:
+    - path: data/processed/customer_features.csv
+      hash: md5
+      md5: 9230269d25de8930ad90f75f2d95111d
+      size: 214303
+  train:
+    cmd: python src/models/train.py
+    deps:
+    - path: data/processed/customer_features.csv
+      hash: md5
+      md5: 9230269d25de8930ad90f75f2d95111d
+      size: 214303
+    - path: src/models/train.py
+      hash: md5
+      md5: 4dcbf06fee2411f54c18936287edb995
+      size: 5958
+    outs:
+    - path: artifacts/models/feature_columns.pkl
+      hash: md5
+      md5: 7252ce853f1fc5d397fdcac116ec04ac
+      size: 140
+    - path: artifacts/models/kmeans_model.pkl
+      hash: md5
+      md5: ea9fcab17502956594f5caa7be0b1df5
+      size: 18591
+    - path: artifacts/models/scaler.pkl
+      hash: md5
+      md5: 3883bc1fd414239b29d204ef0d82b962
+      size: 1143
+    - path: artifacts/models/training_data.csv
+      hash: md5
+      md5: ed09f31819b4bbf20e9ed948a7c9a7de
+      size: 681635
+  evaluate:
+    cmd: python src/models/evaluate.py
+    deps:
+    - path: artifacts/models/kmeans_model.pkl
+      hash: md5
+      md5: ea9fcab17502956594f5caa7be0b1df5
+      size: 18591
+    - path: artifacts/models/training_data.csv
+      hash: md5
+      md5: ed09f31819b4bbf20e9ed948a7c9a7de
+      size: 681635
+    - path: data/processed/customer_features.csv
+      hash: md5
+      md5: 9230269d25de8930ad90f75f2d95111d
+      size: 214303
+    - path: src/models/evaluate.py
+      hash: md5
+      md5: 014540dae720103fe2866e17c3912676
+      size: 5803
+    outs:
+    - path: reports/cluster_profiles.csv
+      hash: md5
+      md5: 30d163bf03a1f7c5c421a286e7b428d6
+      size: 281
+    - path: reports/evaluation_metrics.csv
+      hash: md5
+      md5: e9472fe84b804d59773cb5e9162377a6
+      size: 119
