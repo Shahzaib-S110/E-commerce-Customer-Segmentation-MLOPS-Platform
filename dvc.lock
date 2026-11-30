@@ -41,8 +41,8 @@ stages:
       size: 214303
     - path: src/models/train.py
       hash: md5
-      md5: 4dcbf06fee2411f54c18936287edb995
-      size: 5958
+      md5: 9c82315fc9d82b644677226be1c7473f
+      size: 7791
     outs:
     - path: artifacts/models/feature_columns.pkl
       hash: md5
@@ -50,7 +50,7 @@ stages:
       size: 140
     - path: artifacts/models/kmeans_model.pkl
       hash: md5
-      md5: ea9fcab17502956594f5caa7be0b1df5
+      md5: 7e5add2abdaa9c057ecd8982f1288564
       size: 18591
     - path: artifacts/models/scaler.pkl
       hash: md5
@@ -65,7 +65,7 @@ stages:
     deps:
     - path: artifacts/models/kmeans_model.pkl
       hash: md5
-      md5: ea9fcab17502956594f5caa7be0b1df5
+      md5: 7e5add2abdaa9c057ecd8982f1288564
       size: 18591
     - path: artifacts/models/training_data.csv
       hash: md5
@@ -77,8 +77,8 @@ stages:
       size: 214303
     - path: src/models/evaluate.py
       hash: md5
-      md5: 014540dae720103fe2866e17c3912676
-      size: 5803
+      md5: ad297293bfa471590256099be08b8a02
+      size: 7300
     outs:
     - path: reports/cluster_profiles.csv
       hash: md5

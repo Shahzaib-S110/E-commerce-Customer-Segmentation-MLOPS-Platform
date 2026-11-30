@@ -10,7 +10,7 @@ openpyxl
 pandera
 
 dvc
-mlflow
+mlflow==3.18.0
 
 flask
 gunicorn

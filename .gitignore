@@ -11,9 +11,6 @@ venv/
 # Jupyter
 .ipynb_checkpoints/
 
-# MLflow
-mlruns/
-
 # Other model directories
 
 # Airflow
@@ -26,3 +23,10 @@ logs/
 # OS
 .DS_Store
 /models/
+
+# MLflow
+mlruns/
+mlflow.db
+mlflow.db-shm
+mlflow.db-wal
+

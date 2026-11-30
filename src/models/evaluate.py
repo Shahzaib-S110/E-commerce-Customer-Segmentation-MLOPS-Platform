@@ -3,6 +3,7 @@ from pathlib import Path
 
 import joblib
 import pandas as pd
+import mlflow
 
 from sklearn.metrics import (
     silhouette_score,
@@ -32,6 +33,11 @@ REPORT_DIR = PROJECT_ROOT / "reports"
 METRICS_PATH = REPORT_DIR / "evaluation_metrics.csv"
 
 PROFILE_PATH = REPORT_DIR / "cluster_profiles.csv"
+
+# MLflow configuration (same database as train.py)
+MLFLOW_TRACKING_URI = f"sqlite:///{PROJECT_ROOT / 'mlflow.db'}"
+
+MLFLOW_EXPERIMENT_NAME = "Customer-Segmentation"
 
 
 # --------------------------------------------------
@@ -219,6 +225,55 @@ def save_reports(metrics, profiles):
 
 
 # --------------------------------------------------
+# MLflow Evaluation Tracking
+# --------------------------------------------------
+
+def log_evaluation_to_mlflow(metrics):
+
+    logger.info("Starting MLflow evaluation run...")
+
+    # Connect to the same SQLite database used by train.py
+    mlflow.set_tracking_uri(MLFLOW_TRACKING_URI)
+
+    # Use the existing experiment
+    mlflow.set_experiment(MLFLOW_EXPERIMENT_NAME)
+
+    with mlflow.start_run(
+        run_name="KMeans_Evaluation"
+    ):
+
+        # Log evaluation metrics
+        mlflow.log_metrics({
+            "silhouette_score": float(
+                metrics["Silhouette Score"]
+            ),
+
+            "davies_bouldin_index": float(
+                metrics["Davies-Bouldin Index"]
+            ),
+
+            "calinski_harabasz_score": float(
+                metrics["Calinski-Harabasz Score"]
+            ),
+        })
+
+        logger.info("Evaluation metrics logged to MLflow.")
+
+        # Log evaluation reports
+        mlflow.log_artifact(
+            str(METRICS_PATH)
+        )
+
+        mlflow.log_artifact(
+            str(PROFILE_PATH)
+        )
+
+        logger.info("Evaluation reports logged to MLflow.")
+
+    logger.info("MLflow evaluation run completed.")
+
+
+# --------------------------------------------------
 # Main Pipeline
 # --------------------------------------------------
 
@@ -237,6 +292,9 @@ def main():
 
     # Save reports
     save_reports(metrics, profiles)
+
+    # Track evaluation results in MLflow
+    log_evaluation_to_mlflow(metrics)
 
     logger.info("Model evaluation completed successfully.")
 

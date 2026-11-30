@@ -3,6 +3,8 @@ import pickle
 from pathlib import Path
 
 import joblib
+import mlflow
+import mlflow.sklearn
 import numpy as np
 import pandas as pd
 import yaml
@@ -27,6 +29,7 @@ SCALER_PATH = MODEL_DIR / "scaler.pkl"
 FEATURE_COLUMNS_PATH = MODEL_DIR / "feature_columns.pkl"
 TRAINING_DATA_PATH = MODEL_DIR / "training_data.csv"
 
+MLFLOW_TRACKING_URI = f"sqlite:///{PROJECT_ROOT / 'mlflow.db'}"
 
 # --------------------------------------------------
 # LOGGING
@@ -210,40 +213,101 @@ def save_artifacts(
 
 
 # --------------------------------------------------
-# MAIN FUNCTION
+# MAIN FUNCTION WITH MLFLOW
 # --------------------------------------------------
 
 def main():
 
     logger.info("Starting customer segmentation pipeline...")
 
+    # Configure MLflow
+    mlflow.set_tracking_uri(MLFLOW_TRACKING_URI)
+
+    mlflow.set_experiment("Customer-Segmentation")
+
     # Load configuration
     random_state, n_clusters, n_init, max_iter = load_parameters()
 
-    # Load data
-    df = load_data()
+    # Start MLflow run
+    with mlflow.start_run(
+        run_name=f"KMeans_Clusters_{n_clusters}"
+    ):
 
-    # Prepare features
-    X_scaled, scaler, feature_columns = prepare_features(df)
+        logger.info("MLflow training run started.")
 
-    # Train model
-    model = train_model(
-        X_scaled,
-        random_state,
-        n_clusters,
-        n_init,
-        max_iter
+        # Log model parameters
+        mlflow.log_params({
+            "random_state": random_state,
+            "n_clusters": n_clusters,
+            "n_init": n_init,
+            "max_iter": max_iter,
+            "algorithm": "KMeans",
+            "scaling": "StandardScaler",
+            "transformation": "log1p"
+        })
+
+        # Load data
+        df = load_data()
+
+        # Prepare features
+        X_scaled, scaler, feature_columns = prepare_features(df)
+
+        # Train model
+        model = train_model(
+            X_scaled,
+            random_state,
+            n_clusters,
+            n_init,
+            max_iter
+        )
+
+        # Save existing artifacts
+        save_artifacts(
+            model,
+            scaler,
+            feature_columns,
+            X_scaled
+        )
+
+        # Log training metrics
+        mlflow.log_metric(
+            "inertia",
+            float(model.inertia_)
+        )
+
+        # Log cluster distribution
+        unique, counts = np.unique(
+            model.labels_,
+            return_counts=True
+        )
+
+        for cluster, count in zip(unique, counts):
+
+            mlflow.log_metric(
+                f"cluster_{cluster}_customers",
+                int(count)
+            )
+
+        # Log trained K-Means model
+        mlflow.sklearn.log_model(
+            sk_model=model,
+            name="kmeans_model"
+        )
+
+        # Log additional artifacts
+        mlflow.log_artifact(str(SCALER_PATH))
+        mlflow.log_artifact(str(FEATURE_COLUMNS_PATH))
+
+        logger.info("MLflow parameters logged successfully.")
+        logger.info("MLflow metrics logged successfully.")
+        logger.info("MLflow model logged successfully.")
+        logger.info("MLflow artifacts logged successfully.")
+
+    logger.info("MLflow training run completed.")
+
+    logger.info(
+        "Customer segmentation training pipeline completed successfully."
     )
-
-    # Save artifacts
-    save_artifacts(
-        model,
-        scaler,
-        feature_columns,
-        X_scaled
-    )
-
-    logger.info("Customer segmentation training pipeline completed successfully.")
 
 
 # --------------------------------------------------
