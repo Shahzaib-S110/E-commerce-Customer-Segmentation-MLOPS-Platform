@@ -30,3 +30,15 @@ mlflow.db
 mlflow.db-shm
 mlflow.db-wal
 
+
+# Pytest and coverage
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+
+# Pytest and coverage
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/

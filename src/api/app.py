@@ -171,7 +171,6 @@ def predict():
 
         # Validate missing and invalid values
         if input_df.isnull().values.any():
-
             return jsonify({
                 "error": "All features must contain valid numeric values."
             }), 400
@@ -180,14 +179,12 @@ def predict():
 
         # Validate finite values
         if not np.isfinite(values).all():
-
             return jsonify({
                 "error": "Infinite or invalid values are not allowed."
             }), 400
 
         # Validate non-negative values
         if (values < 0).any():
-
             return jsonify({
                 "error": "Negative values are not allowed."
             }), 400
@@ -197,8 +194,14 @@ def predict():
 
         X_scaled = scaler.transform(X_log)
 
+        # Preserve feature names expected by the trained K-Means model
+        X_scaled_df = pd.DataFrame(
+            X_scaled,
+            columns=feature_columns
+        )
+
         # Predict customer cluster
-        prediction = model.predict(X_scaled)
+        prediction = model.predict(X_scaled_df)
 
         cluster = int(prediction[0])
 
@@ -220,7 +223,6 @@ def predict():
         return jsonify({
             "error": "Internal server error during prediction."
         }), 500
-
 
 # --------------------------------------------------
 # APPLICATION ENTRY POINT
