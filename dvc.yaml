@@ -1,0 +1,39 @@
+stages:
+
+  preprocess:
+    cmd: python src/data/preprocess.py
+    deps:
+      - src/data/preprocess.py
+      - data/raw/online_retail.csv
+    outs:
+      - data/processed/cleaned_transactions.csv
+
+  build_features:
+    cmd: python src/features/build_features.py
+    deps:
+      - src/features/build_features.py
+      - data/processed/cleaned_transactions.csv
+    outs:
+      - data/processed/customer_features.csv
+
+  train:
+    cmd: python src/models/train.py
+    deps:
+      - src/models/train.py
+      - data/processed/customer_features.csv
+    outs:
+      - artifacts/models/kmeans_model.pkl
+      - artifacts/models/scaler.pkl
+      - artifacts/models/feature_columns.pkl
+      - artifacts/models/training_data.csv
+
+  evaluate:
+    cmd: python src/models/evaluate.py
+    deps:
+      - src/models/evaluate.py
+      - data/processed/customer_features.csv
+      - artifacts/models/kmeans_model.pkl
+      - artifacts/models/training_data.csv
+    outs:
+      - reports/evaluation_metrics.csv
+      - reports/cluster_profiles.csv

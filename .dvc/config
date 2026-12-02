@@ -1,0 +1,4 @@
+[core]
+    remote = dagshub
+['remote "dagshub"']
+    url = https://dagshub.com/Shahzaib-S110/E-commerce-Customer-Segmentation-MLOPS-Platform.dvc

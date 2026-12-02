@@ -1,0 +1,6 @@
+random_state: 42
+
+model:
+  n_clusters: 2
+  n_init: 10
+  max_iter: 300
