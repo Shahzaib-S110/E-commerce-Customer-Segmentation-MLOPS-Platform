@@ -1,0 +1,41 @@
+# Git
+.git/
+.gitignore
+
+# Python environments
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+
+# DVC
+.dvc/
+.dvcignore
+
+# Data
+data/
+
+# Notebooks
+notebooks/
+*.ipynb
+
+# MLflow
+mlruns/
+mlflow.db*
+mlartifacts/
+
+# Reports
+reports/
+
+# Unnecessary model data
+artifacts/models/training_data.csv
+
+# Development tools
+.pytest_cache/
+.ruff_cache/
+.vscode/
+.idea/
+
+# Environment files
+.env
+.env.*

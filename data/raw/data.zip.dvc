@@ -1,0 +1,5 @@
+outs:
+- md5: 093789d1a0c6f5be557d9287f59e0926
+  size: 23715478
+  hash: md5
+  path: data.zip

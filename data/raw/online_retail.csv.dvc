@@ -1,0 +1,5 @@
+outs:
+- md5: daa8af5b5d3b5cc329455082ba212e01
+  size: 48039726
+  hash: md5
+  path: online_retail.csv
