@@ -1,4 +1,5 @@
 import logging
+import os
 from pathlib import Path
 
 import joblib
@@ -35,7 +36,10 @@ METRICS_PATH = REPORT_DIR / "evaluation_metrics.csv"
 PROFILE_PATH = REPORT_DIR / "cluster_profiles.csv"
 
 # MLflow configuration (same database as train.py)
-MLFLOW_TRACKING_URI = f"sqlite:///{PROJECT_ROOT / 'mlflow.db'}"
+MLFLOW_TRACKING_URI = os.getenv(
+    "MLFLOW_TRACKING_URI",
+    f"sqlite:///{PROJECT_ROOT / 'mlflow.db'}"
+)
 
 MLFLOW_EXPERIMENT_NAME = "Customer-Segmentation"
 
