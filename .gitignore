@@ -42,3 +42,6 @@ htmlcov/
 .coverage
 .coverage.*
 htmlcov/
+
+# Coverage XML report
+coverage.xml
