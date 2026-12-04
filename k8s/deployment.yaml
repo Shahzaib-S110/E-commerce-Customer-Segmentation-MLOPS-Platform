@@ -1,0 +1,76 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: customer-segmentation-api
+  labels:
+    app: customer-segmentation-api
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: customer-segmentation-api
+  template:
+    metadata:
+      labels:
+        app: customer-segmentation-api
+    spec:
+      containers:
+        - name: customer-segmentation-api
+          image: customer-segmentation-api:v3-prometheus
+          imagePullPolicy: Never
+          command:
+            - gunicorn
+          args:
+            - --bind
+            - 0.0.0.0:5000
+            - --workers
+            - "1"
+            - --timeout
+            - "120"
+            - src.api.app:app
+          ports:
+            - name: http
+              containerPort: 5000
+              protocol: TCP
+          env:
+            - name: MLFLOW_TRACKING_URI
+              value: "http://172.17.0.1:5050"
+            - name: PYTHONUNBUFFERED
+              value: "1"
+          volumeMounts:
+            - name: model-artifacts
+              mountPath: /home/shahzaib/MLOps-Projects/customer-segmentation-mlops/mlruns/1/models/m-6a5bd0df7c5f43afb7ce68fa1ae0e068/artifacts
+              readOnly: true
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+          startupProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 36
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 20
+            timeoutSeconds: 3
+            failureThreshold: 3
+      volumes:
+        - name: model-artifacts
+          hostPath:
+            path: /home/shahzaib/MLOps-Projects/customer-segmentation-mlops/mlruns/1/models/m-6a5bd0df7c5f43afb7ce68fa1ae0e068/artifacts
+            type: Directory
