@@ -1,11 +1,23 @@
 services:
   customer-segmentation-api:
     build: .
-    image: customer-segmentation-api:v1
+    image: customer-segmentation-api:v2-mlflow
     container_name: customer-segmentation-container
+
     ports:
       - "5001:5000"
+
+    environment:
+      MLFLOW_TRACKING_URI: "http://host.docker.internal:5050"
+
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+    volumes:
+      - ${MLFLOW_ARTIFACTS_HOST_PATH:-/home/shahzaib/MLOps-Projects/customer-segmentation-mlops/mlruns/1/models/m-6a5bd0df7c5f43afb7ce68fa1ae0e068/artifacts}:/home/shahzaib/MLOps-Projects/customer-segmentation-mlops/mlruns/1/models/m-6a5bd0df7c5f43afb7ce68fa1ae0e068/artifacts:ro
+
     restart: unless-stopped
+
     healthcheck:
       test:
         - CMD

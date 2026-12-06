@@ -1,4 +1,5 @@
 import logging
+import os
 import pickle
 import time
 from pathlib import Path
@@ -6,7 +7,6 @@ from pathlib import Path
 import joblib
 import numpy as np
 import pandas as pd
-import mlflow
 
 from flask import Flask, jsonify, request, Response, g
 
@@ -140,10 +140,23 @@ def load_model_artifacts():
                 f"Required model artifact not found: {file_path}"
             )
 
-    # Load registered model from MLflow Model Registry
-    model = mlflow.sklearn.load_model(
-        "models:/customer-segmentation-kmeans@production"
-    )
+    # Select the model source through environment configuration.
+    model_source = os.getenv("MODEL_SOURCE", "mlflow").strip().lower()
+
+    if model_source == "mlflow":
+        import mlflow
+
+        model = mlflow.sklearn.load_model(
+            "models:/customer-segmentation-kmeans@production"
+        )
+
+    elif model_source == "local":
+        model = joblib.load(MODEL_PATH)
+
+    else:
+        raise ValueError(
+            "Invalid MODEL_SOURCE. Choose 'mlflow' or 'local'."
+        )
 
     # Load preprocessing artifacts
     scaler = joblib.load(SCALER_PATH)

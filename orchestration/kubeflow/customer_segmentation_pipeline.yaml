@@ -1,0 +1,515 @@
+# PIPELINE DEFINITION
+# Name: customer-segmentation-pipeline
+# Description: End-to-end customer segmentation pipeline using ingestion, validation, preprocessing, feature engineering, K-Means training and evaluation.
+# Inputs:
+#    dataset_zip_uri: str
+#    mlflow_tracking_uri: str [Default: 'http://172.17.0.1:5050']
+components:
+  comp-build-customer-features:
+    executorLabel: exec-build-customer-features
+    inputDefinitions:
+      artifacts:
+        cleaned_csv:
+          artifactType:
+            schemaTitle: system.Dataset
+            schemaVersion: 0.0.1
+    outputDefinitions:
+      artifacts:
+        customer_features:
+          artifactType:
+            schemaTitle: system.Dataset
+            schemaVersion: 0.0.1
+  comp-evaluate-model:
+    executorLabel: exec-evaluate-model
+    inputDefinitions:
+      artifacts:
+        customer_features:
+          artifactType:
+            schemaTitle: system.Dataset
+            schemaVersion: 0.0.1
+        model_bundle:
+          artifactType:
+            schemaTitle: system.Artifact
+            schemaVersion: 0.0.1
+        training_data:
+          artifactType:
+            schemaTitle: system.Dataset
+            schemaVersion: 0.0.1
+      parameters:
+        mlflow_tracking_uri:
+          parameterType: STRING
+    outputDefinitions:
+      artifacts:
+        cluster_profiles:
+          artifactType:
+            schemaTitle: system.Dataset
+            schemaVersion: 0.0.1
+        evaluation_metrics:
+          artifactType:
+            schemaTitle: system.Dataset
+            schemaVersion: 0.0.1
+  comp-ingest-data:
+    executorLabel: exec-ingest-data
+    inputDefinitions:
+      parameters:
+        dataset_zip_uri:
+          parameterType: STRING
+    outputDefinitions:
+      artifacts:
+        raw_csv:
+          artifactType:
+            schemaTitle: system.Dataset
+            schemaVersion: 0.0.1
+  comp-preprocess-data:
+    executorLabel: exec-preprocess-data
+    inputDefinitions:
+      artifacts:
+        raw_csv:
+          artifactType:
+            schemaTitle: system.Dataset
+            schemaVersion: 0.0.1
+        validation_report:
+          artifactType:
+            schemaTitle: system.Artifact
+            schemaVersion: 0.0.1
+    outputDefinitions:
+      artifacts:
+        cleaned_csv:
+          artifactType:
+            schemaTitle: system.Dataset
+            schemaVersion: 0.0.1
+  comp-train-model:
+    executorLabel: exec-train-model
+    inputDefinitions:
+      artifacts:
+        customer_features:
+          artifactType:
+            schemaTitle: system.Dataset
+            schemaVersion: 0.0.1
+      parameters:
+        mlflow_tracking_uri:
+          parameterType: STRING
+    outputDefinitions:
+      artifacts:
+        model_bundle:
+          artifactType:
+            schemaTitle: system.Artifact
+            schemaVersion: 0.0.1
+        training_data:
+          artifactType:
+            schemaTitle: system.Dataset
+            schemaVersion: 0.0.1
+  comp-validate-data:
+    executorLabel: exec-validate-data
+    inputDefinitions:
+      artifacts:
+        raw_csv:
+          artifactType:
+            schemaTitle: system.Dataset
+            schemaVersion: 0.0.1
+    outputDefinitions:
+      artifacts:
+        validation_report:
+          artifactType:
+            schemaTitle: system.Artifact
+            schemaVersion: 0.0.1
+deploymentSpec:
+  executors:
+    exec-build-customer-features:
+      container:
+        args:
+        - --executor_input
+        - '{{$}}'
+        - --function_to_execute
+        - build_customer_features
+        command:
+        - sh
+        - -c
+        - "\nif ! [ -x \"$(command -v pip)\" ]; then\n    python3 -m ensurepip ||\
+          \ python3 -m ensurepip --user || apt-get install python3-pip\nfi\n\nPIP_DISABLE_PIP_VERSION_CHECK=1\
+          \ python3 -m pip install --quiet --no-warn-script-location 'kfp==2.18.3'\
+          \ '--no-deps' 'typing-extensions>=3.7.4,<5; python_version<\"3.9\"' && \"\
+          $0\" \"$@\"\n"
+        - sh
+        - -ec
+        - 'program_path=$(mktemp -d)
+
+
+          printf "%s" "$0" > "$program_path/ephemeral_component.py"
+
+          _KFP_RUNTIME=true python3 -m kfp.dsl.executor_main                         --component_module_path                         "$program_path/ephemeral_component.py"                         "$@"
+
+          '
+        - "\nimport kfp\nfrom kfp import dsl\nfrom kfp.dsl import *\nfrom typing import\
+          \ *\n\ndef build_customer_features(\n    cleaned_csv: Input[Dataset],\n\
+          \    customer_features: Output[Dataset],\n):\n    import shutil\n    import\
+          \ subprocess\n    import sys\n    from pathlib import Path\n\n    project\
+          \ = Path(\"/app\")\n    processed_dir = project / \"data\" / \"processed\"\
+          \n    processed_dir.mkdir(parents=True, exist_ok=True)\n\n    shutil.copy2(\n\
+          \        cleaned_csv.path,\n        processed_dir / \"cleaned_transactions.csv\"\
+          ,\n    )\n\n    subprocess.run(\n        [sys.executable, \"src/features/build_features.py\"\
+          ],\n        cwd=project,\n        check=True,\n    )\n\n    result = processed_dir\
+          \ / \"customer_features.csv\"\n\n    if not result.exists():\n        raise\
+          \ FileNotFoundError(\"Customer features were not generated.\")\n\n    Path(customer_features.path).parent.mkdir(\n\
+          \        parents=True,\n        exist_ok=True,\n    )\n\n    shutil.copy2(result,\
+          \ customer_features.path)\n\n"
+        image: customer-segmentation-pipeline:0.1.0
+    exec-evaluate-model:
+      container:
+        args:
+        - --executor_input
+        - '{{$}}'
+        - --function_to_execute
+        - evaluate_model
+        command:
+        - sh
+        - -c
+        - "\nif ! [ -x \"$(command -v pip)\" ]; then\n    python3 -m ensurepip ||\
+          \ python3 -m ensurepip --user || apt-get install python3-pip\nfi\n\nPIP_DISABLE_PIP_VERSION_CHECK=1\
+          \ python3 -m pip install --quiet --no-warn-script-location 'kfp==2.18.3'\
+          \ '--no-deps' 'typing-extensions>=3.7.4,<5; python_version<\"3.9\"' && \"\
+          $0\" \"$@\"\n"
+        - sh
+        - -ec
+        - 'program_path=$(mktemp -d)
+
+
+          printf "%s" "$0" > "$program_path/ephemeral_component.py"
+
+          _KFP_RUNTIME=true python3 -m kfp.dsl.executor_main                         --component_module_path                         "$program_path/ephemeral_component.py"                         "$@"
+
+          '
+        - "\nimport kfp\nfrom kfp import dsl\nfrom kfp.dsl import *\nfrom typing import\
+          \ *\n\ndef evaluate_model(\n    customer_features: Input[Dataset],\n   \
+          \ model_bundle: Input[Artifact],\n    training_data: Input[Dataset],\n \
+          \   mlflow_tracking_uri: str,\n    evaluation_metrics: Output[Dataset],\n\
+          \    cluster_profiles: Output[Dataset],\n):\n    import os\n    import shutil\n\
+          \    import subprocess\n    import sys\n    import tarfile\n    from pathlib\
+          \ import Path\n\n    if not mlflow_tracking_uri:\n        raise ValueError(\"\
+          MLFLOW_TRACKING_URI must be provided.\")\n\n    project = Path(\"/app\"\
+          )\n\n    model_dir = project / \"artifacts\" / \"models\"\n    processed_dir\
+          \ = project / \"data\" / \"processed\"\n\n    model_dir.mkdir(parents=True,\
+          \ exist_ok=True)\n    processed_dir.mkdir(parents=True, exist_ok=True)\n\
+          \n    with tarfile.open(model_bundle.path, \"r:gz\") as archive:\n     \
+          \   for member in archive.getmembers():\n            target = (model_dir\
+          \ / member.name).resolve()\n\n            if not target.is_relative_to(model_dir.resolve()):\n\
+          \                raise ValueError(\n                    f\"Unsafe model\
+          \ archive path: {member.name}\"\n                )\n\n        archive.extractall(model_dir)\n\
+          \n    shutil.copy2(\n        training_data.path,\n        model_dir / \"\
+          training_data.csv\",\n    )\n\n    shutil.copy2(\n        customer_features.path,\n\
+          \        processed_dir / \"customer_features.csv\",\n    )\n\n    environment\
+          \ = os.environ.copy()\n    environment[\"MLFLOW_TRACKING_URI\"] = mlflow_tracking_uri\n\
+          \n    subprocess.run(\n        [sys.executable, \"src/models/evaluate.py\"\
+          ],\n        cwd=project,\n        env=environment,\n        check=True,\n\
+          \    )\n\n    reports_dir = project / \"reports\"\n\n    metrics_file =\
+          \ reports_dir / \"evaluation_metrics.csv\"\n    profiles_file = reports_dir\
+          \ / \"cluster_profiles.csv\"\n\n    if not metrics_file.exists() or not\
+          \ profiles_file.exists():\n        raise FileNotFoundError(\"Evaluation\
+          \ reports were not generated.\")\n\n    Path(evaluation_metrics.path).parent.mkdir(\n\
+          \        parents=True,\n        exist_ok=True,\n    )\n\n    Path(cluster_profiles.path).parent.mkdir(\n\
+          \        parents=True,\n        exist_ok=True,\n    )\n\n    shutil.copy2(metrics_file,\
+          \ evaluation_metrics.path)\n    shutil.copy2(profiles_file, cluster_profiles.path)\n\
+          \n"
+        image: customer-segmentation-pipeline:0.1.0
+    exec-ingest-data:
+      container:
+        args:
+        - --executor_input
+        - '{{$}}'
+        - --function_to_execute
+        - ingest_data
+        command:
+        - sh
+        - -c
+        - "\nif ! [ -x \"$(command -v pip)\" ]; then\n    python3 -m ensurepip ||\
+          \ python3 -m ensurepip --user || apt-get install python3-pip\nfi\n\nPIP_DISABLE_PIP_VERSION_CHECK=1\
+          \ python3 -m pip install --quiet --no-warn-script-location 'kfp==2.18.3'\
+          \ '--no-deps' 'typing-extensions>=3.7.4,<5; python_version<\"3.9\"' && \"\
+          $0\" \"$@\"\n"
+        - sh
+        - -ec
+        - 'program_path=$(mktemp -d)
+
+
+          printf "%s" "$0" > "$program_path/ephemeral_component.py"
+
+          _KFP_RUNTIME=true python3 -m kfp.dsl.executor_main                         --component_module_path                         "$program_path/ephemeral_component.py"                         "$@"
+
+          '
+        - "\nimport kfp\nfrom kfp import dsl\nfrom kfp.dsl import *\nfrom typing import\
+          \ *\n\ndef ingest_data(\n    dataset_zip_uri: str,\n    raw_csv: Output[Dataset],\n\
+          ):\n    import shutil\n    import subprocess\n    import sys\n    import\
+          \ urllib.request\n    from pathlib import Path\n\n    project = Path(\"\
+          /app\")\n    raw_dir = project / \"data\" / \"raw\"\n    raw_dir.mkdir(parents=True,\
+          \ exist_ok=True)\n\n    local_zip = raw_dir / \"data.zip\"\n\n    if dataset_zip_uri.startswith((\"\
+          http://\", \"https://\")):\n        # Supports public URLs and time-limited\
+          \ pre-signed URLs.\n        with urllib.request.urlopen(dataset_zip_uri,\
+          \ timeout=60) as response:\n            with open(local_zip, \"wb\") as\
+          \ destination:\n                shutil.copyfileobj(response, destination)\n\
+          \n    elif dataset_zip_uri.startswith(\"file://\"):\n        source = Path(dataset_zip_uri[7:])\n\
+          \        if not source.is_file():\n            raise FileNotFoundError(f\"\
+          Dataset ZIP not found: {source}\")\n        shutil.copy2(source, local_zip)\n\
+          \n    else:\n        # Absolute path must be mounted and accessible inside\
+          \ the pod.\n        source = Path(dataset_zip_uri)\n        if not source.is_file():\n\
+          \            raise FileNotFoundError(\n                f\"Dataset ZIP path\
+          \ is not accessible: {source}\"\n            )\n        shutil.copy2(source,\
+          \ local_zip)\n\n    if not local_zip.is_file() or local_zip.stat().st_size\
+          \ == 0:\n        raise ValueError(\"Dataset ZIP is missing or empty.\")\n\
+          \n    subprocess.run(\n        [sys.executable, \"src/data/ingest.py\"],\n\
+          \        cwd=project,\n        check=True,\n    )\n\n    generated_csv =\
+          \ raw_dir / \"online_retail.csv\"\n\n    if not generated_csv.exists():\n\
+          \        raise FileNotFoundError(\"Ingestion did not generate online_retail.csv\"\
+          )\n\n    Path(raw_csv.path).parent.mkdir(parents=True, exist_ok=True)\n\
+          \    shutil.copy2(generated_csv, raw_csv.path)\n\n"
+        image: customer-segmentation-pipeline:0.1.0
+    exec-preprocess-data:
+      container:
+        args:
+        - --executor_input
+        - '{{$}}'
+        - --function_to_execute
+        - preprocess_data
+        command:
+        - sh
+        - -c
+        - "\nif ! [ -x \"$(command -v pip)\" ]; then\n    python3 -m ensurepip ||\
+          \ python3 -m ensurepip --user || apt-get install python3-pip\nfi\n\nPIP_DISABLE_PIP_VERSION_CHECK=1\
+          \ python3 -m pip install --quiet --no-warn-script-location 'kfp==2.18.3'\
+          \ '--no-deps' 'typing-extensions>=3.7.4,<5; python_version<\"3.9\"' && \"\
+          $0\" \"$@\"\n"
+        - sh
+        - -ec
+        - 'program_path=$(mktemp -d)
+
+
+          printf "%s" "$0" > "$program_path/ephemeral_component.py"
+
+          _KFP_RUNTIME=true python3 -m kfp.dsl.executor_main                         --component_module_path                         "$program_path/ephemeral_component.py"                         "$@"
+
+          '
+        - "\nimport kfp\nfrom kfp import dsl\nfrom kfp.dsl import *\nfrom typing import\
+          \ *\n\ndef preprocess_data(\n    raw_csv: Input[Dataset],\n    validation_report:\
+          \ Input[Artifact],\n    cleaned_csv: Output[Dataset],\n):\n    import shutil\n\
+          \    import subprocess\n    import sys\n    from pathlib import Path\n\n\
+          \    project = Path(\"/app\")\n\n    # Ensure the validation task completed\
+          \ and produced its report.\n    if not Path(validation_report.path).is_file():\n\
+          \        raise FileNotFoundError(\n            \"Validation report is missing.\
+          \ Preprocessing cannot continue.\"\n        )\n\n    raw_dir = project /\
+          \ \"data\" / \"raw\"\n    raw_dir.mkdir(parents=True, exist_ok=True)\n\n\
+          \    shutil.copy2(\n        raw_csv.path,\n        raw_dir / \"online_retail.csv\"\
+          ,\n    )\n\n    subprocess.run(\n        [sys.executable, \"src/data/preprocess.py\"\
+          ],\n        cwd=project,\n        check=True,\n    )\n\n    result = project\
+          \ / \"data/processed/cleaned_transactions.csv\"\n\n    if not result.exists():\n\
+          \        raise FileNotFoundError(\"Preprocessing output was not generated.\"\
+          )\n\n    Path(cleaned_csv.path).parent.mkdir(parents=True, exist_ok=True)\n\
+          \    shutil.copy2(result, cleaned_csv.path)\n\n"
+        image: customer-segmentation-pipeline:0.1.0
+    exec-train-model:
+      container:
+        args:
+        - --executor_input
+        - '{{$}}'
+        - --function_to_execute
+        - train_model
+        command:
+        - sh
+        - -c
+        - "\nif ! [ -x \"$(command -v pip)\" ]; then\n    python3 -m ensurepip ||\
+          \ python3 -m ensurepip --user || apt-get install python3-pip\nfi\n\nPIP_DISABLE_PIP_VERSION_CHECK=1\
+          \ python3 -m pip install --quiet --no-warn-script-location 'kfp==2.18.3'\
+          \ '--no-deps' 'typing-extensions>=3.7.4,<5; python_version<\"3.9\"' && \"\
+          $0\" \"$@\"\n"
+        - sh
+        - -ec
+        - 'program_path=$(mktemp -d)
+
+
+          printf "%s" "$0" > "$program_path/ephemeral_component.py"
+
+          _KFP_RUNTIME=true python3 -m kfp.dsl.executor_main                         --component_module_path                         "$program_path/ephemeral_component.py"                         "$@"
+
+          '
+        - "\nimport kfp\nfrom kfp import dsl\nfrom kfp.dsl import *\nfrom typing import\
+          \ *\n\ndef train_model(\n    customer_features: Input[Dataset],\n    mlflow_tracking_uri:\
+          \ str,\n    model_bundle: Output[Artifact],\n    training_data: Output[Dataset],\n\
+          ):\n    import os\n    import shutil\n    import subprocess\n    import\
+          \ sys\n    import tarfile\n    from pathlib import Path\n\n    if not mlflow_tracking_uri:\n\
+          \        raise ValueError(\"MLFLOW_TRACKING_URI must be provided.\")\n\n\
+          \    project = Path(\"/app\")\n    processed_dir = project / \"data\" /\
+          \ \"processed\"\n    processed_dir.mkdir(parents=True, exist_ok=True)\n\n\
+          \    shutil.copy2(\n        customer_features.path,\n        processed_dir\
+          \ / \"customer_features.csv\",\n    )\n\n    environment = os.environ.copy()\n\
+          \    environment[\"MLFLOW_TRACKING_URI\"] = mlflow_tracking_uri\n\n    subprocess.run(\n\
+          \        [sys.executable, \"src/models/train.py\"],\n        cwd=project,\n\
+          \        env=environment,\n        check=True,\n    )\n\n    model_dir =\
+          \ project / \"artifacts\" / \"models\"\n\n    required_files = [\n     \
+          \   \"kmeans_model.pkl\",\n        \"scaler.pkl\",\n        \"feature_columns.pkl\"\
+          ,\n        \"training_data.csv\",\n    ]\n\n    for filename in required_files:\n\
+          \        if not (model_dir / filename).exists():\n            raise FileNotFoundError(\n\
+          \                f\"Training artifact missing: {filename}\"\n          \
+          \  )\n\n    Path(model_bundle.path).parent.mkdir(\n        parents=True,\n\
+          \        exist_ok=True,\n    )\n\n    with tarfile.open(model_bundle.path,\
+          \ \"w:gz\") as archive:\n        for filename in required_files[:3]:\n \
+          \           archive.add(\n                model_dir / filename,\n      \
+          \          arcname=filename,\n            )\n\n    Path(training_data.path).parent.mkdir(\n\
+          \        parents=True,\n        exist_ok=True,\n    )\n\n    shutil.copy2(\n\
+          \        model_dir / \"training_data.csv\",\n        training_data.path,\n\
+          \    )\n\n"
+        image: customer-segmentation-pipeline:0.1.0
+    exec-validate-data:
+      container:
+        args:
+        - --executor_input
+        - '{{$}}'
+        - --function_to_execute
+        - validate_data
+        command:
+        - sh
+        - -c
+        - "\nif ! [ -x \"$(command -v pip)\" ]; then\n    python3 -m ensurepip ||\
+          \ python3 -m ensurepip --user || apt-get install python3-pip\nfi\n\nPIP_DISABLE_PIP_VERSION_CHECK=1\
+          \ python3 -m pip install --quiet --no-warn-script-location 'kfp==2.18.3'\
+          \ '--no-deps' 'typing-extensions>=3.7.4,<5; python_version<\"3.9\"' && \"\
+          $0\" \"$@\"\n"
+        - sh
+        - -ec
+        - 'program_path=$(mktemp -d)
+
+
+          printf "%s" "$0" > "$program_path/ephemeral_component.py"
+
+          _KFP_RUNTIME=true python3 -m kfp.dsl.executor_main                         --component_module_path                         "$program_path/ephemeral_component.py"                         "$@"
+
+          '
+        - "\nimport kfp\nfrom kfp import dsl\nfrom kfp.dsl import *\nfrom typing import\
+          \ *\n\ndef validate_data(\n    raw_csv: Input[Dataset],\n    validation_report:\
+          \ Output[Artifact],\n):\n    import json\n    import shutil\n    from pathlib\
+          \ import Path\n\n    from src.data.validate import validate_dataset\n\n\
+          \    project = Path(\"/app\")\n    raw_dir = project / \"data\" / \"raw\"\
+          \n    raw_dir.mkdir(parents=True, exist_ok=True)\n\n    input_path = raw_dir\
+          \ / \"online_retail.csv\"\n    shutil.copy2(raw_csv.path, input_path)\n\n\
+          \    report = validate_dataset(input_path)\n\n    Path(validation_report.path).parent.mkdir(\n\
+          \        parents=True,\n        exist_ok=True,\n    )\n\n    with open(validation_report.path,\
+          \ \"w\") as file:\n        json.dump(report, file, indent=4)\n\n"
+        image: customer-segmentation-pipeline:0.1.0
+pipelineInfo:
+  description: End-to-end customer segmentation pipeline using ingestion, validation,
+    preprocessing, feature engineering, K-Means training and evaluation.
+  name: customer-segmentation-pipeline
+root:
+  dag:
+    tasks:
+      build-customer-features:
+        cachingOptions:
+          enableCache: true
+        componentRef:
+          name: comp-build-customer-features
+        dependentTasks:
+        - preprocess-data
+        inputs:
+          artifacts:
+            cleaned_csv:
+              taskOutputArtifact:
+                outputArtifactKey: cleaned_csv
+                producerTask: preprocess-data
+        taskInfo:
+          name: build-customer-features
+      evaluate-model:
+        cachingOptions: {}
+        componentRef:
+          name: comp-evaluate-model
+        dependentTasks:
+        - build-customer-features
+        - train-model
+        inputs:
+          artifacts:
+            customer_features:
+              taskOutputArtifact:
+                outputArtifactKey: customer_features
+                producerTask: build-customer-features
+            model_bundle:
+              taskOutputArtifact:
+                outputArtifactKey: model_bundle
+                producerTask: train-model
+            training_data:
+              taskOutputArtifact:
+                outputArtifactKey: training_data
+                producerTask: train-model
+          parameters:
+            mlflow_tracking_uri:
+              componentInputParameter: mlflow_tracking_uri
+        taskInfo:
+          name: evaluate-model
+      ingest-data:
+        cachingOptions:
+          enableCache: true
+        componentRef:
+          name: comp-ingest-data
+        inputs:
+          parameters:
+            dataset_zip_uri:
+              componentInputParameter: dataset_zip_uri
+        taskInfo:
+          name: ingest-data
+      preprocess-data:
+        cachingOptions:
+          enableCache: true
+        componentRef:
+          name: comp-preprocess-data
+        dependentTasks:
+        - ingest-data
+        - validate-data
+        inputs:
+          artifacts:
+            raw_csv:
+              taskOutputArtifact:
+                outputArtifactKey: raw_csv
+                producerTask: ingest-data
+            validation_report:
+              taskOutputArtifact:
+                outputArtifactKey: validation_report
+                producerTask: validate-data
+        taskInfo:
+          name: preprocess-data
+      train-model:
+        cachingOptions: {}
+        componentRef:
+          name: comp-train-model
+        dependentTasks:
+        - build-customer-features
+        inputs:
+          artifacts:
+            customer_features:
+              taskOutputArtifact:
+                outputArtifactKey: customer_features
+                producerTask: build-customer-features
+          parameters:
+            mlflow_tracking_uri:
+              componentInputParameter: mlflow_tracking_uri
+        taskInfo:
+          name: train-model
+      validate-data:
+        cachingOptions:
+          enableCache: true
+        componentRef:
+          name: comp-validate-data
+        dependentTasks:
+        - ingest-data
+        inputs:
+          artifacts:
+            raw_csv:
+              taskOutputArtifact:
+                outputArtifactKey: raw_csv
+                producerTask: ingest-data
+        taskInfo:
+          name: validate-data
+  inputDefinitions:
+    parameters:
+      dataset_zip_uri:
+        parameterType: STRING
+      mlflow_tracking_uri:
+        defaultValue: http://172.17.0.1:5050
+        isOptional: true
+        parameterType: STRING
+schemaVersion: 2.1.0
+sdkVersion: kfp-2.18.3

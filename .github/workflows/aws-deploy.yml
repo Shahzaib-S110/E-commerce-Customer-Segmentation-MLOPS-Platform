@@ -1,0 +1,210 @@
+name: AWS Customer Segmentation Deployment
+
+on:
+  push:
+    branches:
+      - project-main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: customer-segmentation-aws-deployment
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: eu-north-1
+  ECR_REPOSITORY: customer-segmentation-api
+  EC2_INSTANCE_ID: i-00be2377f8c481473
+
+jobs:
+  build-and-deploy:
+    name: Build, Push and Deploy to EC2
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Configure AWS credentials using OIDC
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::697731339232:role/GitHubActionsCustomerSegmentationDeployRole
+          aws-region: ${{ env.AWS_REGION }}
+          role-session-name: GitHubActionsCustomerSegmentation
+
+      - name: Login to Amazon ECR
+        id: ecr-login
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build and push AWS Docker image
+        env:
+          ECR_REGISTRY: ${{ steps.ecr-login.outputs.registry }}
+          IMAGE_TAG: ${{ github.sha }}
+        run: |
+          docker build \
+            --platform linux/amd64 \
+            --file Dockerfile.aws \
+            --tag "$ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG" \
+            .
+
+          docker push "$ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG"
+
+      - name: Deploy image to EC2 using SSM
+        env:
+          ECR_REGISTRY: ${{ steps.ecr-login.outputs.registry }}
+          IMAGE_TAG: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+
+          IMAGE_URI="$ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG"
+
+          REMOTE_SCRIPT=$(cat <<'REMOTE_EOF'
+          set -eu
+
+          BACKUP="customer-segmentation-api-previous-$IMAGE_TAG"
+          OLD_EXISTS=no
+          OLD_CONTAINER_RENAMED=no
+          NEW_CONTAINER_CREATED=no
+          DEPLOY_OK=no
+
+          rollback() {
+            if [ "$DEPLOY_OK" != yes ]; then
+
+              if [ "$NEW_CONTAINER_CREATED" = yes ]; then
+                docker rm -f customer-segmentation-api >/dev/null 2>&1 || true
+              fi
+
+              if [ "$OLD_CONTAINER_RENAMED" = yes ]; then
+                if docker inspect "$BACKUP" >/dev/null 2>&1; then
+                  docker rename "$BACKUP" customer-segmentation-api
+                  docker start customer-segmentation-api
+                  echo "Previous API container restored."
+                fi
+              elif [ "$OLD_EXISTS" = yes ]; then
+                if docker inspect customer-segmentation-api >/dev/null 2>&1; then
+                  docker start customer-segmentation-api >/dev/null 2>&1 || true
+                  echo "Previous API container preserved."
+                fi
+              fi
+            fi
+          }
+
+          trap rollback EXIT
+
+          aws ecr get-login-password --region "$REGION" |
+            docker login --username AWS --password-stdin "$REGISTRY"
+
+          docker pull "$IMAGE"
+
+          if docker inspect customer-segmentation-api >/dev/null 2>&1; then
+            OLD_EXISTS=yes
+
+            if docker inspect "$BACKUP" >/dev/null 2>&1; then
+              echo "Backup container already exists; refusing deployment."
+              exit 1
+            fi
+
+            docker stop customer-segmentation-api
+            docker rename customer-segmentation-api "$BACKUP"
+            OLD_CONTAINER_RENAMED=yes
+          fi
+
+          NEW_CONTAINER_CREATED=yes
+
+          if ! docker run -d \
+            --name customer-segmentation-api \
+            --restart unless-stopped \
+            --memory 768m \
+            --cpus 1 \
+            --pids-limit 128 \
+            --log-opt max-size=10m \
+            --log-opt max-file=3 \
+            -p 5000:5000 \
+            "$IMAGE"; then
+            echo "New container failed to start."
+            exit 1
+          fi
+
+          HEALTHY=no
+
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:5000/health; then
+              HEALTHY=yes
+              break
+            fi
+            sleep 2
+          done
+
+          if [ "$HEALTHY" != yes ]; then
+            echo "Health check failed."
+            docker logs --tail 50 customer-segmentation-api || true
+            exit 1
+          fi
+
+          DEPLOY_OK=yes
+          trap - EXIT
+
+          if [ "$OLD_EXISTS" = yes ]; then
+            docker rm -f "$BACKUP"
+          fi
+
+          echo "Deployment and health check successful."
+          REMOTE_EOF
+          )
+
+          REMOTE_PAYLOAD=$(
+            {
+              printf 'IMAGE=%q\n' "$IMAGE_URI"
+              printf 'REGISTRY=%q\n' "$ECR_REGISTRY"
+              printf 'REGION=%q\n' "$AWS_REGION"
+              printf 'IMAGE_TAG=%q\n' "$IMAGE_TAG"
+              printf '%s\n' "$REMOTE_SCRIPT"
+            } | base64 -w 0
+          )
+
+          SSM_COMMAND="echo $REMOTE_PAYLOAD | base64 -d | bash"
+
+          COMMANDS=$(jq -n --arg command "$SSM_COMMAND" \
+            '{commands: [$command]}')
+
+          COMMAND_ID=$(aws ssm send-command \
+            --instance-ids "$EC2_INSTANCE_ID" \
+            --document-name "AWS-RunShellScript" \
+            --comment "GitHub Actions deployment $IMAGE_TAG" \
+            --parameters "$COMMANDS" \
+            --query 'Command.CommandId' \
+            --output text)
+
+          echo "SSM Command ID: $COMMAND_ID"
+
+          for attempt in $(seq 1 60); do
+            STATUS=$(aws ssm get-command-invocation \
+              --command-id "$COMMAND_ID" \
+              --instance-id "$EC2_INSTANCE_ID" \
+              --query 'Status' \
+              --output text 2>/dev/null || true)
+
+            echo "Deployment status: $STATUS"
+
+            case "$STATUS" in
+              Success)
+                echo "EC2 deployment completed successfully."
+                exit 0
+                ;;
+              Failed|Cancelled|TimedOut|Cancelling)
+                aws ssm get-command-invocation \
+                  --command-id "$COMMAND_ID" \
+                  --instance-id "$EC2_INSTANCE_ID" \
+                  --output json
+                exit 1
+                ;;
+            esac
+
+            sleep 5
+          done
+
+          echo "Timed out waiting for the SSM deployment command."
+          exit 1

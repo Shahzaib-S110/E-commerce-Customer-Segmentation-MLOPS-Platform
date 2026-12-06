@@ -1,0 +1,43 @@
+{
+  "project": "customer-segmentation-mlops",
+  "environment": "aws",
+  "region": "eu-north-1",
+  "container": {
+    "registry": "697731339232.dkr.ecr.eu-north-1.amazonaws.com",
+    "repository": "customer-segmentation-api",
+    "image_tag": "aws-v3",
+    "image_uri": "697731339232.dkr.ecr.eu-north-1.amazonaws.com/customer-segmentation-api:aws-v3",
+    "platform": "linux/amd64",
+    "container_port": 5000
+  },
+  "model": {
+    "source": "local",
+    "algorithm": "KMeans",
+    "clusters": 2,
+    "feature_count": 8,
+    "preprocessing": [
+      "log1p",
+      "StandardScaler"
+    ]
+  },
+  "artifact_storage": {
+    "provider": "s3",
+    "bucket": "customer-segmentation-mlops-697731339232",
+    "region": "eu-north-1",
+    "prefix": "model-artifacts/v1/",
+    "objects": [
+      "kmeans_model.pkl",
+      "scaler.pkl",
+      "feature_columns.pkl",
+      "model-artifacts-sha256.txt"
+    ],
+    "encryption": "AES256",
+    "public_access": false
+  },
+  "api": {
+    "health_check": "/health",
+    "model_info": "/model-info",
+    "prediction": "/predict",
+    "metrics": "/metrics"
+  }
+}

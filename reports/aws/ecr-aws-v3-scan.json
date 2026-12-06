@@ -1,0 +1,166 @@
+{
+    "imageScanFindings": {
+        "findings": [
+            {
+                "name": "CVE-2026-78408",
+                "description": "The nsenter --join-cgroup option opens the target cgroup.procs file as root and leaves that file descriptor open across later namespace and credential changes and across execve(). Because the kernel checks later cgroup migrations using the credentials from the original open, a program run in an attacker-controlled target can inherit root's ability to move host processes between cgroups. After a privileged operator uses --join-cgroup against that target, an unprivileged user can migrate and terminate unrelated root processes.",
+                "uri": "https://nvd.nist.gov/vuln/detail/CVE-2026-78408",
+                "severity": "HIGH",
+                "attributes": [
+                    {
+                        "key": "CVSS3_SCORE",
+                        "value": "7.9"
+                    },
+                    {
+                        "key": "CVSS3_VECTOR",
+                        "value": "CVSS:3.1/AV:L/AC:L/PR:L/UI:R/S:C/C:N/I:H/A:H"
+                    },
+                    {
+                        "key": "package_version",
+                        "value": "2.41.5-0+deb13u1"
+                    },
+                    {
+                        "key": "package_name",
+                        "value": "util-linux"
+                    }
+                ]
+            },
+            {
+                "name": "CVE-2026-78410",
+                "description": "A flaw was found in util-linux. Restricted bind mounts take the source path from fstab but do not pin that source before the privileged mount. A local unprivileged user who can replace the authorized source or a writable ancestor can redirect SUID mount(8) to bind another host directory. If the fstab entry also sets X-mount.owner, X-mount.group, or X-mount.mode, root then changes ownership or mode on that redirected inode.",
+                "uri": "https://nvd.nist.gov/vuln/detail/CVE-2026-78410",
+                "severity": "HIGH",
+                "attributes": [
+                    {
+                        "key": "CVSS3_SCORE",
+                        "value": "7.8"
+                    },
+                    {
+                        "key": "CVSS3_VECTOR",
+                        "value": "CVSS:3.1/AV:L/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:H"
+                    },
+                    {
+                        "key": "package_version",
+                        "value": "2.41.5-0+deb13u1"
+                    },
+                    {
+                        "key": "package_name",
+                        "value": "util-linux"
+                    }
+                ]
+            },
+            {
+                "name": "CVE-2026-91094",
+                "description": "A directory traversal bug was discovered when unpacking 3.0 (quilt) source packages, where the packaging tarball could contain the quilt database directory (.pc) with attacker controlled symlinks, where that in combination with patches that would fail to apply, could be used to make the code used to restore the backup files to either modify or remove the files pointed to by the attacker controlled symlinks.",
+                "uri": "https://nvd.nist.gov/vuln/detail/CVE-2026-91094",
+                "severity": "MEDIUM",
+                "attributes": [
+                    {
+                        "key": "CVSS3_SCORE",
+                        "value": "5.5"
+                    },
+                    {
+                        "key": "CVSS3_VECTOR",
+                        "value": "CVSS:3.1/AV:L/AC:L/PR:L/UI:N/S:U/C:N/I:H/A:N"
+                    },
+                    {
+                        "key": "package_version",
+                        "value": "1.22.22"
+                    },
+                    {
+                        "key": "package_name",
+                        "value": "dpkg"
+                    }
+                ]
+            },
+            {
+                "name": "CVE-2026-3184",
+                "description": "A flaw was found in util-linux. Improper hostname canonicalization in the `login(1)` utility, when invoked with the `-h` option, can modify the supplied remote hostname before setting `PAM_RHOST`. A remote attacker could exploit this by providing a specially crafted hostname, potentially bypassing host-based Pluggable Authentication Modules (PAM) access control rules that rely on fully qualified domain names. This could lead to unauthorized access.",
+                "uri": "https://nvd.nist.gov/vuln/detail/CVE-2026-3184",
+                "severity": "MEDIUM",
+                "attributes": [
+                    {
+                        "key": "CVSS3_SCORE",
+                        "value": "5.3"
+                    },
+                    {
+                        "key": "CVSS3_VECTOR",
+                        "value": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:L/A:N"
+                    },
+                    {
+                        "key": "package_version",
+                        "value": "2.41.5-0+deb13u1"
+                    },
+                    {
+                        "key": "package_name",
+                        "value": "util-linux"
+                    }
+                ]
+            },
+            {
+                "name": "CVE-2026-76642",
+                "description": "util-linux versions through 2.41.5 and 2.42.2 fail to check mount helper exit status before running post-mount hooks, allowing unprivileged users to execute privileged operations on pre-existing filesystems. Attackers can exploit X-mount.idmap or X-mount.owner hooks to clone filesystems with inherited suid bits or modify target inode permissions after a helper fails, achieving privilege escalation.",
+                "uri": "https://nvd.nist.gov/vuln/detail/CVE-2026-76642",
+                "severity": "HIGH",
+                "attributes": [
+                    {
+                        "key": "CVSS4_SCORE",
+                        "value": "8.5"
+                    },
+                    {
+                        "key": "CVSS4_VECTOR",
+                        "value": "CVSS:4.0/AV:L/AC:L/AT:N/PR:L/UI:N/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N/E:X/CR:X/IR:X/AR:X/MAV:X/MAC:X/MAT:X/MPR:X/MUI:X/MVC:X/MVI:X/MVA:X/MSC:X/MSI:X/MSA:X/S:X/AU:X/R:X/V:X/RE:X/U:X"
+                    },
+                    {
+                        "key": "package_version",
+                        "value": "2.41.5-0+deb13u1"
+                    },
+                    {
+                        "key": "package_name",
+                        "value": "util-linux"
+                    }
+                ]
+            },
+            {
+                "name": "CVE-2026-78409",
+                "description": "The X-mount.subdir option uses a detached-tree fast path on Linux 6.15 and later and passes the configured subdirectory to open_tree() with AT_SYMLINK_NOFOLLOW. That flag does not stop intermediate symlink traversal or keep resolution inside the newly mounted filesystem. A local unprivileged user with an fstab-authorized X-mount.subdir entry can attach a host path at the intended mountpoint.",
+                "uri": "https://nvd.nist.gov/vuln/detail/CVE-2026-78409",
+                "severity": "HIGH",
+                "attributes": [
+                    {
+                        "key": "CVSS3_SCORE",
+                        "value": "7.0"
+                    },
+                    {
+                        "key": "CVSS3_VECTOR",
+                        "value": "CVSS:3.1/AV:L/AC:H/PR:L/UI:N/S:U/C:H/I:H/A:H"
+                    },
+                    {
+                        "key": "package_version",
+                        "value": "2.41.5-0+deb13u1"
+                    },
+                    {
+                        "key": "package_name",
+                        "value": "util-linux"
+                    }
+                ]
+            }
+        ],
+        "imageScanCompletedAt": "2026-12-06T15:17:48+05:00",
+        "vulnerabilitySourceUpdatedAt": "2026-12-06T15:17:48+05:00",
+        "findingSeverityCounts": {
+            "HIGH": 4,
+            "MEDIUM": 2
+        }
+    },
+    "registryId": "697731339232",
+    "repositoryName": "customer-segmentation-api",
+    "imageId": {
+        "imageDigest": "sha256:e7cd155583817da65a3f57578baf0790bd774b89a2996f6e930c275f377554cc",
+        "imageTag": "aws-v3"
+    },
+    "imageScanStatus": {
+        "status": "COMPLETE",
+        "description": "The scan was completed successfully."
+    }
+}

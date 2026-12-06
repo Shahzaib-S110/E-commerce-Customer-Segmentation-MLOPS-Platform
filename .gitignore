@@ -45,3 +45,5 @@ htmlcov/
 
 # Coverage XML report
 coverage.xml
+.airflow/
+.venv-airflow/

@@ -1,0 +1,3 @@
+f1fc3d353a5b500046d4582ad650b0825aacdecd7c51293d4cfe010b65e6d51f  artifacts/models/kmeans_model.pkl
+d91f6802c4ea801ab798167a8a847baf823c6bb75c5691b6a7db8d51a72275e3  artifacts/models/scaler.pkl
+94d4e1caffb7c6171f4178ad705d5252ba05075559f9e92c7fd4c721b637a410  artifacts/models/feature_columns.pkl
